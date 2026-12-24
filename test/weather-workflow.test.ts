@@ -116,11 +116,13 @@ const getUploadedHtml = (): string => {
   return s3Call.Body.toString()
 }
 
-const savedStatuses = () =>
-  mockSsmSend.mock.calls
-    .map(([command]) => (command as { params: { Value?: string } }).params)
-    .filter((params) => 'Value' in params)
-    .map((params) => params.Value)
+const useStatefulStatus = (initial: string) => {
+  let status = initial
+  mockSsmSend.mockImplementation((command: { params: { Value?: string } }) => {
+    if (command.params.Value) status = command.params.Value
+    return Promise.resolve({ Parameter: { Value: status } })
+  })
+}
 
 describe('Weather workflow durable function', () => {
   test('returns early when weather matches site status', async () => {
@@ -161,26 +163,40 @@ describe('Weather workflow durable function', () => {
     expect(html).toContain('background-color: green')
   })
 
-  test('leaves the status unsaved when the cache clear fails, so the next run retries', async () => {
-    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
-      weatherResponse('Snow'),
-    )
-    mockCloudfrontSend.mockRejectedValue(new Error('invalidation failed'))
+  test.each([
+    ['stays the same', 'Snow', 'YES!!!'],
+    ['changes back', 'Clear', 'NO.'],
+  ])(
+    'next run redoes a failed update when the weather %s',
+    async (_case, nextWeather, expectedAnswer) => {
+      useStatefulStatus('no snow')
+      const mockFetch = global.fetch as ReturnType<typeof vi.fn>
+      mockFetch.mockResolvedValue(weatherResponse('Snow'))
+      mockCloudfrontSend.mockRejectedValueOnce(new Error('invalidation failed'))
 
-    await expect(invokeHandler({}, createMockContext())).rejects.toThrow(
-      'invalidation failed',
-    )
-    expect(savedStatuses()).toEqual([])
-  })
+      await expect(invokeHandler({}, createMockContext())).rejects.toThrow(
+        'invalidation failed',
+      )
 
-  test('saves the new status after a successful update', async () => {
+      mockS3Send.mockClear()
+      mockFetch.mockResolvedValue(weatherResponse(nextWeather))
+      const retry = await invokeHandler({}, createMockContext())
+
+      expect(retry.updated).toBe(true)
+      expect(getUploadedHtml()).toContain(expectedAnswer)
+    },
+  )
+
+  test('skips the next run after a successful update', async () => {
+    useStatefulStatus('no snow')
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
       weatherResponse('Snow'),
     )
 
     await invokeHandler({}, createMockContext())
+    const next = await invokeHandler({}, createMockContext())
 
-    expect(savedStatuses()).toEqual(['snow'])
+    expect(next).toEqual({ status: 'snow', updated: false })
   })
 
   test('never returns the API key from a step', async () => {

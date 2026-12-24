@@ -75,6 +75,17 @@ export const handler = withDurableExecution(
       return { status: currentWeather, updated: false }
     }
 
+    // Never matches a real status, so the next run redoes an update that didn't finish.
+    await context.step('mark-updating', async () => {
+      await ssm.send(
+        new PutParameterCommand({
+          Name: process.env.SSM_PARAM_NAME!,
+          Value: 'updating',
+          Overwrite: true,
+        }),
+      )
+    })
+
     await context.step('update-site', async () => {
       const weatherType = process.env.WEATHER_TYPE!
       let weather = weatherType
@@ -143,7 +154,7 @@ export const handler = withDurableExecution(
       )
     })
 
-    // Must be last: once the status is saved, later runs see no change and won't retry the steps above.
+    // Must be last: once the real status is saved, later runs won't retry the steps above.
     await context.step('update-ssm', async () => {
       await ssm.send(
         new PutParameterCommand({

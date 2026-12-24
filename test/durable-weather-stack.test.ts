@@ -40,6 +40,10 @@ describe('Durable weather stack', () => {
       ScheduleExpression: 'rate(10 minutes)',
     })
 
+    template.hasResourceProperties('Custom::CDKBucketDeployment', {
+      DistributionPaths: ['/styles.css'],
+    })
+
     expect(sanitizeAssetHashes(template.toJSON())).toMatchSnapshot()
   })
 })

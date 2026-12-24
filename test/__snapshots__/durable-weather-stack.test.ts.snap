@@ -172,6 +172,14 @@ exports[`Durable weather stack > Verify stack resources 1`] = `
                 },
               ],
             },
+            {
+              "Action": [
+                "cloudfront:CreateInvalidation",
+                "cloudfront:GetInvalidation",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -698,6 +706,12 @@ exports[`Durable weather stack > Verify stack resources 1`] = `
         "DestinationBucketName": {
           "Ref": "MyTestStackbucketE9C89BC4",
         },
+        "DistributionId": {
+          "Ref": "MyTestStackdistribution38E1EA5D",
+        },
+        "DistributionPaths": [
+          "/styles.css",
+        ],
         "OutputObjectKeys": true,
         "Prune": false,
         "ServiceToken": {

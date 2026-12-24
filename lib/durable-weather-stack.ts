@@ -88,6 +88,8 @@ export class DurableWeatherStack extends Stack {
       sources: [Source.asset(path.join(__dirname, '../src/site'))],
       destinationBucket: this.bucket,
       prune: false,
+      distribution: this.distribution,
+      distributionPaths: ['/styles.css'],
       logGroup: uploadAssetsLog,
     })
 
