@@ -2,7 +2,6 @@ import { Buffer } from 'buffer'
 
 interface MockContext {
   step: ReturnType<typeof vi.fn>
-  parallel: ReturnType<typeof vi.fn>
 }
 
 type HandlerFn = (
@@ -67,28 +66,9 @@ vi.mock('@aws-sdk/client-cloudfront', () => ({
 // Must import handler after mocks are set up
 import { handler } from '../src/functions/weather-workflow'
 
-const createMockContext = (): MockContext => {
-  const context: MockContext = {
-    step: vi.fn(
-      async (_name: string, fn: () => Promise<unknown>) => await fn(),
-    ),
-    parallel: vi.fn(
-      async (
-        _name: string,
-        fns: ((ctx: MockContext) => Promise<unknown>)[],
-      ) => {
-        const results = await Promise.allSettled(fns.map((fn) => fn(context)))
-        return {
-          throwIfError: () => {
-            const failed = results.find((r) => r.status === 'rejected')
-            if (failed) throw failed.reason
-          },
-        }
-      },
-    ),
-  }
-  return context
-}
+const createMockContext = (): MockContext => ({
+  step: vi.fn(async (_name: string, fn: () => Promise<unknown>) => await fn()),
+})
 
 const invokeHandler = handler as unknown as HandlerFn
 
@@ -136,6 +116,12 @@ const getUploadedHtml = (): string => {
   return s3Call.Body.toString()
 }
 
+const savedStatuses = () =>
+  mockSsmSend.mock.calls
+    .map(([command]) => (command as { params: { Value?: string } }).params)
+    .filter((params) => 'Value' in params)
+    .map((params) => params.Value)
+
 describe('Weather workflow durable function', () => {
   test('returns early when weather matches site status', async () => {
     mockSsmSend.mockResolvedValue({ Parameter: { Value: 'snow' } })
@@ -175,7 +161,7 @@ describe('Weather workflow durable function', () => {
     expect(html).toContain('background-color: green')
   })
 
-  test('fails when one of the final updates fails', async () => {
+  test('leaves the status unsaved when the cache clear fails, so the next run retries', async () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
       weatherResponse('Snow'),
     )
@@ -184,6 +170,17 @@ describe('Weather workflow durable function', () => {
     await expect(invokeHandler({}, createMockContext())).rejects.toThrow(
       'invalidation failed',
     )
+    expect(savedStatuses()).toEqual([])
+  })
+
+  test('saves the new status after a successful update', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      weatherResponse('Snow'),
+    )
+
+    await invokeHandler({}, createMockContext())
+
+    expect(savedStatuses()).toEqual(['snow'])
   })
 
   test('never returns the API key from a step', async () => {

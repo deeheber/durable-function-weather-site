@@ -23,7 +23,6 @@ Saved results are readable in the execution history. That's why the weather step
 | AWS calls           | `CallAwsService` task                  | AWS SDK inside `ctx.step()`     |
 | HTTP calls          | `HttpInvoke` task and a Connection     | `fetch()` inside `ctx.step()`   |
 | Branching           | `Choice` state with JSONata            | `if`                            |
-| Parallel work       | `Parallel` state                       | `ctx.parallel()`                |
 | Generating the page | Separate Lambda                        | Another step                    |
 | Schedule            | EventBridge Scheduler to Step Function | EventBridge Scheduler to Lambda |
 | What gets deployed  | State machine, Connection and Lambda   | One Lambda                      |

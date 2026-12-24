@@ -128,37 +128,31 @@ export const handler = withDurableExecution(
       )
     })
 
-    const finishUpdate = await context.parallel('finish-update', [
-      async (ctx: DurableContext) => {
-        await ctx.step('update-ssm', async () => {
-          await ssm.send(
-            new PutParameterCommand({
-              Name: process.env.SSM_PARAM_NAME!,
-              Value: currentWeather,
-              Overwrite: true,
-            }),
-          )
-        })
-      },
-      async (ctx: DurableContext) => {
-        await ctx.step('invalidate-cf', async () => {
-          await cloudfront.send(
-            new CreateInvalidationCommand({
-              DistributionId: process.env.DISTRIBUTION_ID!,
-              InvalidationBatch: {
-                CallerReference: new Date().toISOString(),
-                Paths: {
-                  Quantity: 1,
-                  Items: ['/index.html'],
-                },
-              },
-            }),
-          )
-        })
-      },
-    ])
-    // parallel() resolves even when a branch fails.
-    finishUpdate.throwIfError()
+    await context.step('invalidate-cf', async () => {
+      await cloudfront.send(
+        new CreateInvalidationCommand({
+          DistributionId: process.env.DISTRIBUTION_ID!,
+          InvalidationBatch: {
+            CallerReference: new Date().toISOString(),
+            Paths: {
+              Quantity: 1,
+              Items: ['/index.html'],
+            },
+          },
+        }),
+      )
+    })
+
+    // Must be last: once the status is saved, later runs see no change and won't retry the steps above.
+    await context.step('update-ssm', async () => {
+      await ssm.send(
+        new PutParameterCommand({
+          Name: process.env.SSM_PARAM_NAME!,
+          Value: currentWeather,
+          Overwrite: true,
+        }),
+      )
+    })
 
     return { status: currentWeather, updated: true }
   },
