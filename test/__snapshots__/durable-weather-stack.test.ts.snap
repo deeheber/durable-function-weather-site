@@ -468,7 +468,7 @@ exports[`Durable weather stack > Verify stack resources 1`] = `
           "S3Key": "[ASSET_HASH].zip",
         },
         "DurableConfig": {
-          "ExecutionTimeout": 3600,
+          "ExecutionTimeout": 300,
           "RetentionPeriodInDays": 14,
         },
         "Environment": {

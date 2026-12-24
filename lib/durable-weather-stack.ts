@@ -127,7 +127,8 @@ export class DurableWeatherStack extends Stack {
       timeout: Duration.seconds(60),
       memorySize: 3008,
       durableConfig: {
-        executionTimeout: Duration.hours(1),
+        // Shorter than the schedule interval, so a stuck run stops before the next one starts.
+        executionTimeout: Duration.minutes(5),
         retentionPeriod: Duration.days(14),
       },
       environment: {

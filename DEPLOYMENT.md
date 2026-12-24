@@ -47,6 +47,12 @@ npm run deploy
 
 The CloudFront URL will be output to the console.
 
+The page is only rebuilt when the weather status changes. If you change its HTML, reset the saved status after deploying so the next scheduled run rebuilds it:
+
+```bash
+aws ssm put-parameter --name <STACK_PREFIX>-weather-status-param --value "Initial value" --overwrite
+```
+
 ## Cleanup
 
 To delete all resources:
