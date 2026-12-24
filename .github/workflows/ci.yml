@@ -22,10 +22,10 @@ jobs:
 
     steps:
       - name: checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
 
@@ -35,17 +35,17 @@ jobs:
       - name: build
         run: npm run build
 
-      - name: run prettier format check
+      - name: run oxfmt format check
         run: npm run format:ci
 
-      - name: run eslint check
+      - name: run oxlint check
         run: npm run lint:ci
 
       - name: test
         run: npm test
 
       - name: configure AWS credentials from OIDC
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           mask-aws-account-id: true
           # 15 minutes aka shortest time allowed
