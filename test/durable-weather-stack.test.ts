@@ -1,12 +1,11 @@
-import { App } from 'aws-cdk-lib'
 import { Template } from 'aws-cdk-lib/assertions'
 
 import { DurableWeatherStack } from '../lib/durable-weather-stack'
-import { sanitizeAssetHashes } from './test-utils'
+import { createApp, sanitizeAssetHashes } from './test-utils'
 
 describe('Durable weather stack', () => {
   test('Verify stack resources', () => {
-    const app = new App()
+    const app = createApp()
     const stack = new DurableWeatherStack(app, 'MyTestStack', {
       locationName: 'Test Location',
       openWeatherUrl: 'https://api.openweathermap.org/data/2.5/onecall',
