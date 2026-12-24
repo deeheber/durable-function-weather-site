@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" role="img" aria-labelledby="title desc">
+  <title id="title">Weather check workflow</title>
+  <desc id="desc">On a schedule, read the last status and check the weather. If it hasn't changed, stop. If it has, upload a new page, then save the status and clear the CDN cache in parallel.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #222; text-anchor: middle; dominant-baseline: central }
+    .step { fill: #008000 }
+    .on-step { fill: #fff }
+    .plain { fill: #fff; stroke: #444; stroke-width: 1.5 }
+    .line { fill: none; stroke: #444; stroke-width: 1.5; marker-end: url(#arrow) }
+  </style>
+  <rect x="1" y="1" width="878" height="328" rx="8" fill="#fff" stroke="#ccc"/>
+
+  <rect class="plain" x="24" y="44" width="106" height="48" rx="24"/>
+  <text x="77" y="68">Schedule</text>
+  <rect class="step" x="170" y="44" width="154" height="48" rx="4"/>
+  <text class="on-step" x="247" y="68">Read last status</text>
+  <rect class="step" x="364" y="44" width="164" height="48" rx="4"/>
+  <text class="on-step" x="446" y="68">Check the weather</text>
+  <path class="plain" d="M568 68 642 26 716 68 642 110z"/>
+  <text x="642" y="68">Changed?</text>
+  <rect class="plain" x="776" y="44" width="80" height="48" rx="24"/>
+  <text x="816" y="68">Done</text>
+
+  <rect class="step" x="560" y="156" width="164" height="48" rx="4"/>
+  <text class="on-step" x="642" y="180">Upload new page</text>
+  <rect class="step" x="460" y="254" width="164" height="48" rx="4"/>
+  <text class="on-step" x="542" y="278">Save status</text>
+  <rect class="step" x="660" y="254" width="164" height="48" rx="4"/>
+  <text class="on-step" x="742" y="278">Clear CDN cache</text>
+
+  <path class="line" d="M130 68H168"/>
+  <path class="line" d="M324 68H362"/>
+  <path class="line" d="M528 68H566"/>
+  <path class="line" d="M716 68H774"/>
+  <text x="742" y="54">no</text>
+  <path class="line" d="M642 110V154"/>
+  <text x="662" y="130">yes</text>
+  <path class="line" d="M642 204V229H542V252"/>
+  <path class="line" d="M642 204V229H742V252"/>
+
+  <rect class="step" x="24" y="268" width="20" height="20" rx="3"/>
+  <text x="54" y="278" style="text-anchor: start">Durable step</text>
+</svg>
