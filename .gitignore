@@ -16,6 +16,6 @@ cdk.out
 !.gitignore
 !.env.example
 !.nvmrc
-!.prettierrc
-!.prettierignore
+!.oxlintrc.json
+!.oxfmtrc.json
 !.npmignore

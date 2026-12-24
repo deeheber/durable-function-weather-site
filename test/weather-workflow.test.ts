@@ -2,7 +2,6 @@ import { Buffer } from 'buffer'
 
 interface MockContext {
   step: ReturnType<typeof vi.fn>
-  parallel: ReturnType<typeof vi.fn>
 }
 
 type HandlerFn = (
@@ -69,13 +68,6 @@ import { handler } from '../src/functions/weather-workflow'
 
 const createMockContext = (): MockContext => ({
   step: vi.fn(async (_name: string, fn: () => Promise<unknown>) => await fn()),
-  parallel: vi.fn(
-    async (_name: string, fns: ((ctx: MockContext) => Promise<unknown>)[]) => {
-      const ctx = createMockContext()
-      const results = await Promise.all(fns.map((fn) => fn(ctx)))
-      return { getResults: () => results }
-    },
-  ),
 })
 
 const invokeHandler = handler as unknown as HandlerFn
@@ -124,6 +116,14 @@ const getUploadedHtml = (): string => {
   return s3Call.Body.toString()
 }
 
+const useStatefulStatus = (initial: string) => {
+  let status = initial
+  mockSsmSend.mockImplementation((command: { params: { Value?: string } }) => {
+    if (command.params.Value) status = command.params.Value
+    return Promise.resolve({ Parameter: { Value: status } })
+  })
+}
+
 describe('Weather workflow durable function', () => {
   test('returns early when weather matches site status', async () => {
     mockSsmSend.mockResolvedValue({ Parameter: { Value: 'snow' } })
@@ -161,6 +161,59 @@ describe('Weather workflow durable function', () => {
     const html = getUploadedHtml()
     expect(html).toContain('NO.')
     expect(html).toContain('background-color: green')
+  })
+
+  test.each([
+    ['stays the same', 'Snow', 'YES!!!'],
+    ['changes back', 'Clear', 'NO.'],
+  ])(
+    'next run redoes a failed update when the weather %s',
+    async (_case, nextWeather, expectedAnswer) => {
+      useStatefulStatus('no snow')
+      const mockFetch = global.fetch as ReturnType<typeof vi.fn>
+      mockFetch.mockResolvedValue(weatherResponse('Snow'))
+      mockCloudfrontSend.mockRejectedValueOnce(new Error('invalidation failed'))
+
+      await expect(invokeHandler({}, createMockContext())).rejects.toThrow(
+        'invalidation failed',
+      )
+
+      mockS3Send.mockClear()
+      mockFetch.mockResolvedValue(weatherResponse(nextWeather))
+      const retry = await invokeHandler({}, createMockContext())
+
+      expect(retry.updated).toBe(true)
+      expect(getUploadedHtml()).toContain(expectedAnswer)
+    },
+  )
+
+  test('skips the next run after a successful update', async () => {
+    useStatefulStatus('no snow')
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      weatherResponse('Snow'),
+    )
+
+    await invokeHandler({}, createMockContext())
+    const next = await invokeHandler({}, createMockContext())
+
+    expect(next).toEqual({ status: 'snow', updated: false })
+  })
+
+  test('never returns the API key from a step', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      weatherResponse('Snow'),
+    )
+    const context = createMockContext()
+
+    await invokeHandler({}, context)
+
+    const saved = await Promise.all(
+      context.step.mock.results.map((r) => r.value as Promise<unknown>),
+    )
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('test-api-key'),
+    )
+    expect(JSON.stringify(saved)).not.toContain('test-api-key')
   })
 
   test('strips trailing "e" for -ing suffix (haze -> hazing)', async () => {

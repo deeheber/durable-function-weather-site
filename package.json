@@ -11,37 +11,38 @@
     "deploy:ci": "npm run cdk deploy -- --all --require-approval never",
     "destroy": "npm run cdk destroy -- --all",
     "diff": "npm run cdk diff -- --all",
-    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,md}\"",
-    "format:ci": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\"",
-    "lint": "eslint --fix",
-    "lint:ci": "eslint --quiet",
+    "format": "oxfmt .",
+    "format:ci": "oxfmt --check .",
+    "lint": "oxlint --type-aware --fix",
+    "lint:ci": "oxlint --type-aware --quiet",
     "synth": "npm run cdk synth",
     "synth:quiet": "npm run cdk synth -- -q",
     "test": "vitest run",
     "watch": "tsc -w --noEmit"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^25.5.0",
-    "aws-cdk": "^2.1115.1",
-    "esbuild": "^0.27.4",
-    "eslint": "^10.1.0",
-    "eslint-plugin-simple-import-sort": "^12.1.1",
-    "globals": "^17.4.0",
-    "prettier": "^3.8.1",
-    "tsx": "^4.21.0",
-    "typescript": "~5.9.3",
-    "typescript-eslint": "^8.58.0",
-    "vitest": "^4.1.2"
+    "@types/node": "^26.6.12",
+    "aws-cdk": "^2.1152.0",
+    "esbuild": "^0.28.2",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudfront": "^3.1021.0",
-    "@aws-sdk/client-s3": "^3.1021.0",
-    "@aws-sdk/client-secrets-manager": "^3.1021.0",
-    "@aws-sdk/client-ssm": "^3.1021.0",
-    "@aws/durable-execution-sdk-js": "^1.1.0",
-    "aws-cdk-lib": "^2.246.0",
-    "constructs": "^10.6.0",
-    "zod": "^4.3.6"
+    "@aws-sdk/client-cloudfront": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-secrets-manager": "^3.1197.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "@aws/durable-execution-sdk-js": "^3.3.0",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
   }
 }

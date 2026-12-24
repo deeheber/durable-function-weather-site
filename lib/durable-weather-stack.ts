@@ -1,3 +1,5 @@
+import * as path from 'path'
+
 import {
   CfnOutput,
   Duration,
@@ -24,7 +26,6 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets'
 import { Queue } from 'aws-cdk-lib/aws-sqs'
 import { StringParameter } from 'aws-cdk-lib/aws-ssm'
 import { Construct } from 'constructs'
-import * as path from 'path'
 
 interface DurableWeatherStackProps extends StackProps {
   locationName: string
@@ -87,6 +88,8 @@ export class DurableWeatherStack extends Stack {
       sources: [Source.asset(path.join(__dirname, '../src/site'))],
       destinationBucket: this.bucket,
       prune: false,
+      distribution: this.distribution,
+      distributionPaths: ['/styles.css'],
       logGroup: uploadAssetsLog,
     })
 
@@ -116,7 +119,7 @@ export class DurableWeatherStack extends Stack {
       functionName: funcId,
       runtime: Runtime.NODEJS_24_X,
       entry: 'src/functions/weather-workflow.ts',
-      bundling: { sourceMap: true },
+      bundling: { sourceMap: true, bundleAwsSDK: true },
       loggingFormat: LoggingFormat.JSON,
       logGroup,
       tracing: Tracing.ACTIVE,
@@ -124,7 +127,8 @@ export class DurableWeatherStack extends Stack {
       timeout: Duration.seconds(60),
       memorySize: 3008,
       durableConfig: {
-        executionTimeout: Duration.hours(1),
+        // Shorter than the schedule interval, so a stuck run stops before the next one starts.
+        executionTimeout: Duration.minutes(5),
         retentionPeriod: Duration.days(14),
       },
       environment: {

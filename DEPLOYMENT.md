@@ -1,4 +1,4 @@
-# 📦 Deployment
+# Deployment
 
 ## Prerequisites
 
@@ -6,7 +6,7 @@
 2. Install [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [configure credentials](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-quickstart.html)
 3. Get an API key from [OpenWeatherMap](https://openweathermap.org/api/one-call-3)
 
-## 🔧 Setup
+## Setup
 
 1. Clone the repository
 
@@ -29,11 +29,17 @@
    ```
 
 5. Set AWS profile (optional):
+
    ```bash
    export AWS_PROFILE=<your_aws_profile>
    ```
 
-## 🚀 Deploy
+6. If you haven't used CDK in this AWS account and region before, [bootstrap](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html) it once:
+   ```bash
+   npx cdk bootstrap
+   ```
+
+## Deploy
 
 ```bash
 npm run deploy
@@ -41,7 +47,13 @@ npm run deploy
 
 The CloudFront URL will be output to the console.
 
-## 🧹 Cleanup
+The page is only rebuilt when the weather status changes. If you change its HTML, reset the saved status after deploying so the next scheduled run rebuilds it:
+
+```bash
+aws ssm put-parameter --name <STACK_PREFIX>-weather-status-param --value "Initial value" --overwrite
+```
+
+## Cleanup
 
 To delete all resources:
 
@@ -51,9 +63,9 @@ npm run destroy
 
 If this is the only project using the `weather-site-api-key` secret, manually delete it from AWS Secrets Manager.
 
-## 🔄 CI/CD (GitHub Actions)
+## CI/CD (GitHub Actions)
 
-The CI workflow (`.github/workflows/ci.yml`) uses [GitHub's OIDC integration with AWS](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services) to authenticate — no long-lived AWS credentials are stored in GitHub.
+The CI workflow (`.github/workflows/ci.yml`) uses [GitHub's OIDC integration with AWS](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services) to authenticate, so no long-lived AWS credentials are stored in GitHub.
 
 To set this up:
 

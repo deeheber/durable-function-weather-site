@@ -1,8 +1,5 @@
-import {
-  BatchResult,
-  DurableContext,
-  withDurableExecution,
-} from '@aws/durable-execution-sdk-js'
+import { Buffer } from 'buffer'
+
 import {
   CloudFrontClient,
   CreateInvalidationCommand,
@@ -17,7 +14,10 @@ import {
   PutParameterCommand,
   SSMClient,
 } from '@aws-sdk/client-ssm'
-import { Buffer } from 'buffer'
+import {
+  DurableContext,
+  withDurableExecution,
+} from '@aws/durable-execution-sdk-js'
 
 const ssm = new SSMClient({})
 const secretsManager = new SecretsManagerClient({})
@@ -26,30 +26,22 @@ const cloudfront = new CloudFrontClient({})
 
 export const handler = withDurableExecution(
   async (_event: unknown, context: DurableContext) => {
-    const config: BatchResult<string> = await context.parallel('fetch-config', [
-      async (ctx: DurableContext) => {
-        return await ctx.step('get-site-status', async () => {
-          const result = await ssm.send(
-            new GetParameterCommand({ Name: process.env.SSM_PARAM_NAME! }),
-          )
-          return result.Parameter!.Value!
-        })
-      },
-      async (ctx: DurableContext) => {
-        return await ctx.step('get-api-key', async () => {
-          const result = await secretsManager.send(
-            new GetSecretValueCommand({ SecretId: 'weather-site-api-key' }),
-          )
-          return result.SecretString!
-        })
-      },
-    ])
-
-    const [siteStatus, apiKey] = config.getResults() as [string, string]
+    const siteStatus = await context.step('get-site-status', async () => {
+      const result = await ssm.send(
+        new GetParameterCommand({ Name: process.env.SSM_PARAM_NAME! }),
+      )
+      return result.Parameter!.Value!
+    })
 
     const currentWeather = await context.step(
       'get-weather',
       async () => {
+        // Step results are saved in the execution history, so the key must not be one.
+        const secret = await secretsManager.send(
+          new GetSecretValueCommand({ SecretId: 'weather-site-api-key' }),
+        )
+        const apiKey = secret.SecretString!
+
         const weatherType = process.env.WEATHER_TYPE!.toLowerCase()
         const lat = process.env.WEATHER_LOCATION_LAT!
         const lon = process.env.WEATHER_LOCATION_LON!
@@ -83,6 +75,17 @@ export const handler = withDurableExecution(
       return { status: currentWeather, updated: false }
     }
 
+    // Never matches a real status, so the next run redoes an update that didn't finish.
+    await context.step('mark-updating', async () => {
+      await ssm.send(
+        new PutParameterCommand({
+          Name: process.env.SSM_PARAM_NAME!,
+          Value: 'updating',
+          Overwrite: true,
+        }),
+      )
+    })
+
     await context.step('update-site', async () => {
       const weatherType = process.env.WEATHER_TYPE!
       let weather = weatherType
@@ -100,6 +103,7 @@ export const handler = withDurableExecution(
 
       const htmlString = `<html>
   <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" type="text/css" href="styles.css">
     <title>Is it ${weather}ing in ${process.env.LOCATION_NAME}?</title>
   </head>
@@ -135,35 +139,31 @@ export const handler = withDurableExecution(
       )
     })
 
-    await context.parallel('finish-update', [
-      async (ctx: DurableContext) => {
-        await ctx.step('update-ssm', async () => {
-          await ssm.send(
-            new PutParameterCommand({
-              Name: process.env.SSM_PARAM_NAME!,
-              Value: currentWeather,
-              Overwrite: true,
-            }),
-          )
-        })
-      },
-      async (ctx: DurableContext) => {
-        await ctx.step('invalidate-cf', async () => {
-          await cloudfront.send(
-            new CreateInvalidationCommand({
-              DistributionId: process.env.DISTRIBUTION_ID!,
-              InvalidationBatch: {
-                CallerReference: new Date().toISOString(),
-                Paths: {
-                  Quantity: 1,
-                  Items: ['/index.html'],
-                },
-              },
-            }),
-          )
-        })
-      },
-    ])
+    await context.step('invalidate-cf', async () => {
+      await cloudfront.send(
+        new CreateInvalidationCommand({
+          DistributionId: process.env.DISTRIBUTION_ID!,
+          InvalidationBatch: {
+            CallerReference: new Date().toISOString(),
+            Paths: {
+              Quantity: 1,
+              Items: ['/index.html'],
+            },
+          },
+        }),
+      )
+    })
+
+    // Must be last: once the real status is saved, later runs won't retry the steps above.
+    await context.step('update-ssm', async () => {
+      await ssm.send(
+        new PutParameterCommand({
+          Name: process.env.SSM_PARAM_NAME!,
+          Value: currentWeather,
+          Overwrite: true,
+        }),
+      )
+    })
 
     return { status: currentWeather, updated: true }
   },

@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2024",
-    "module": "commonjs",
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "lib": ["es2024"],
     "declaration": true,
     "strict": true,
