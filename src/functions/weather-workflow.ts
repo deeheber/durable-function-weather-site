@@ -15,7 +15,6 @@ import {
   SSMClient,
 } from '@aws-sdk/client-ssm'
 import {
-  BatchResult,
   DurableContext,
   withDurableExecution,
 } from '@aws/durable-execution-sdk-js'
@@ -27,30 +26,22 @@ const cloudfront = new CloudFrontClient({})
 
 export const handler = withDurableExecution(
   async (_event: unknown, context: DurableContext) => {
-    const config: BatchResult<string> = await context.parallel('fetch-config', [
-      async (ctx: DurableContext) => {
-        return await ctx.step('get-site-status', async () => {
-          const result = await ssm.send(
-            new GetParameterCommand({ Name: process.env.SSM_PARAM_NAME! }),
-          )
-          return result.Parameter!.Value!
-        })
-      },
-      async (ctx: DurableContext) => {
-        return await ctx.step('get-api-key', async () => {
-          const result = await secretsManager.send(
-            new GetSecretValueCommand({ SecretId: 'weather-site-api-key' }),
-          )
-          return result.SecretString!
-        })
-      },
-    ])
-
-    const [siteStatus, apiKey] = config.getResults() as [string, string]
+    const siteStatus = await context.step('get-site-status', async () => {
+      const result = await ssm.send(
+        new GetParameterCommand({ Name: process.env.SSM_PARAM_NAME! }),
+      )
+      return result.Parameter!.Value!
+    })
 
     const currentWeather = await context.step(
       'get-weather',
       async () => {
+        // Step results are saved in the execution history, so the key must not be one.
+        const secret = await secretsManager.send(
+          new GetSecretValueCommand({ SecretId: 'weather-site-api-key' }),
+        )
+        const apiKey = secret.SecretString!
+
         const weatherType = process.env.WEATHER_TYPE!.toLowerCase()
         const lat = process.env.WEATHER_LOCATION_LAT!
         const lon = process.env.WEATHER_LOCATION_LON!
@@ -136,7 +127,7 @@ export const handler = withDurableExecution(
       )
     })
 
-    await context.parallel('finish-update', [
+    const finishUpdate = await context.parallel('finish-update', [
       async (ctx: DurableContext) => {
         await ctx.step('update-ssm', async () => {
           await ssm.send(
@@ -165,6 +156,8 @@ export const handler = withDurableExecution(
         })
       },
     ])
+    // parallel() resolves even when a branch fails.
+    finishUpdate.throwIfError()
 
     return { status: currentWeather, updated: true }
   },

@@ -67,16 +67,28 @@ vi.mock('@aws-sdk/client-cloudfront', () => ({
 // Must import handler after mocks are set up
 import { handler } from '../src/functions/weather-workflow'
 
-const createMockContext = (): MockContext => ({
-  step: vi.fn(async (_name: string, fn: () => Promise<unknown>) => await fn()),
-  parallel: vi.fn(
-    async (_name: string, fns: ((ctx: MockContext) => Promise<unknown>)[]) => {
-      const ctx = createMockContext()
-      const results = await Promise.all(fns.map((fn) => fn(ctx)))
-      return { getResults: () => results }
-    },
-  ),
-})
+const createMockContext = (): MockContext => {
+  const context: MockContext = {
+    step: vi.fn(
+      async (_name: string, fn: () => Promise<unknown>) => await fn(),
+    ),
+    parallel: vi.fn(
+      async (
+        _name: string,
+        fns: ((ctx: MockContext) => Promise<unknown>)[],
+      ) => {
+        const results = await Promise.allSettled(fns.map((fn) => fn(context)))
+        return {
+          throwIfError: () => {
+            const failed = results.find((r) => r.status === 'rejected')
+            if (failed) throw failed.reason
+          },
+        }
+      },
+    ),
+  }
+  return context
+}
 
 const invokeHandler = handler as unknown as HandlerFn
 
@@ -161,6 +173,34 @@ describe('Weather workflow durable function', () => {
     const html = getUploadedHtml()
     expect(html).toContain('NO.')
     expect(html).toContain('background-color: green')
+  })
+
+  test('fails when one of the final updates fails', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      weatherResponse('Snow'),
+    )
+    mockCloudfrontSend.mockRejectedValue(new Error('invalidation failed'))
+
+    await expect(invokeHandler({}, createMockContext())).rejects.toThrow(
+      'invalidation failed',
+    )
+  })
+
+  test('never returns the API key from a step', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      weatherResponse('Snow'),
+    )
+    const context = createMockContext()
+
+    await invokeHandler({}, context)
+
+    const saved = await Promise.all(
+      context.step.mock.results.map((r) => r.value as Promise<unknown>),
+    )
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('test-api-key'),
+    )
+    expect(JSON.stringify(saved)).not.toContain('test-api-key')
   })
 
   test('strips trailing "e" for -ing suffix (haze -> hazing)', async () => {
